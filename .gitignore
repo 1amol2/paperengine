@@ -21,3 +21,5 @@ htmlcov/
 data/
 output/
 media/
+# JetBrains IDE files
+.idea/
