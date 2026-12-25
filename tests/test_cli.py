@@ -68,3 +68,21 @@ def test_clean_help(monkeypatch, capsys):
 
     assert "paper_id" in captured.out
     assert "--json" in captured.out
+
+
+def test_sections_help(monkeypatch, capsys):
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["paperengine", "sections", "--help"],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 0
+
+    captured = capsys.readouterr()
+
+    assert "paper_id" in captured.out
+    assert "--json" in captured.out

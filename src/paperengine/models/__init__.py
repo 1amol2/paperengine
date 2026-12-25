@@ -8,6 +8,12 @@ from paperengine.models.document import (
     ExtractedPage,
 )
 from paperengine.models.paper import Paper
+from paperengine.models.section import (
+    Section,
+    SectionedDocument,
+    SectionType,
+    SourceBlock,
+)
 
 __all__ = [
     "CleanedDocument",
@@ -15,5 +21,9 @@ __all__ = [
     "ExtractedDocument",
     "ExtractedPage",
     "Paper",
+    "Section",
+    "SectionType",
+    "SectionedDocument",
+    "SourceBlock",
     "TextBlock",
 ]

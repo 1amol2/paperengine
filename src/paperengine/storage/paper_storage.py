@@ -2,7 +2,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from paperengine.exceptions import StorageError
 from paperengine.ingestion.arxiv_client import ARXIV_ID_PATTERN
@@ -10,6 +10,7 @@ from paperengine.models import (
     CleanedDocument,
     ExtractedDocument,
     Paper,
+    SectionedDocument,
 )
 
 
@@ -96,5 +97,31 @@ class PaperStorage:
     ) -> Path:
         return self._write_json(
             self.cleaned_path(document.paper_id),
+            document,
+        )
+
+    def sections_path(self, paper_id: str) -> Path:
+        return self.paper_directory(paper_id) / "sections.json"
+
+    def load_cleaned(
+        self,
+        paper_id: str,
+    ) -> CleanedDocument:
+
+        path = self.cleaned_path(paper_id)
+
+        try:
+            return CleanedDocument.model_validate_json(path.read_text(encoding="utf-8"))
+
+        except (OSError, ValidationError) as exc:
+            raise StorageError(f"Failed to load cleaned document: {path}") from exc
+
+    def save_sections(
+        self,
+        document: SectionedDocument,
+    ) -> Path:
+
+        return self._write_json(
+            self.sections_path(document.paper_id),
             document,
         )

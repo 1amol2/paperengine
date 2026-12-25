@@ -10,6 +10,7 @@ from paperengine.extraction import (
     PDFExtractor,
 )
 from paperengine.ingestion import ArxivClient, PDFDownloader
+from paperengine.processing import SectionDetector
 from paperengine.storage import PaperStorage
 
 
@@ -85,7 +86,21 @@ def main() -> None:
         action="store_true",
         help="Print cleaned document as JSON.",
     )
+    sections_parser = subparsers.add_parser(
+        "sections",
+        help="Detect logical sections in a research paper.",
+    )
 
+    sections_parser.add_argument(
+        "paper_id",
+        help="Locally stored arXiv paper identifier.",
+    )
+
+    sections_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print detected sections as JSON.",
+    )
     args = parser.parse_args()
 
     if args.command == "fetch":
@@ -106,6 +121,11 @@ def main() -> None:
         )
     elif args.command == "clean":
         clean_paper(
+            args.paper_id,
+            args.json,
+        )
+    elif args.command == "sections":
+        detect_sections(
             args.paper_id,
             args.json,
         )
@@ -243,6 +263,49 @@ def clean_paper(
             print(f"Text blocks: {total_blocks}")
             print(f"Removed rotated lines: {removed_lines}")
             print(f"Extraction method: {document.extraction_method}")
+
+    except PaperEngineError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+def detect_sections(
+    paper_id: str,
+    json_output: bool = False,
+) -> None:
+
+    try:
+        storage = PaperStorage()
+
+        cleaned_document = storage.load_cleaned(paper_id)
+
+        detector = SectionDetector()
+
+        document = detector.detect(cleaned_document)
+
+        output_path = storage.save_sections(document)
+
+        print(
+            f"Sections saved to: {output_path}",
+            file=sys.stderr,
+        )
+
+        if json_output:
+            print(document.model_dump_json(indent=2))
+
+        else:
+            print(f"Paper ID: {document.paper_id}")
+            print(f"Sections: {document.section_count}")
+            print()
+
+            for section in document.sections:
+                indent = "  " * (section.level - 1)
+
+                print(
+                    f"{indent}{section.heading} "
+                    f"[{section.section_type.value}] "
+                    f"({section.word_count} words)"
+                )
 
     except PaperEngineError as exc:
         print(f"Error: {exc}", file=sys.stderr)
