@@ -2,9 +2,11 @@ import os
 import tempfile
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from paperengine.exceptions import StorageError
 from paperengine.ingestion.arxiv_client import ARXIV_ID_PATTERN
-from paperengine.models import Paper
+from paperengine.models import ExtractedDocument, Paper
 
 
 class PaperStorage:
@@ -28,8 +30,30 @@ class PaperStorage:
     def metadata_path(self, paper_id: str) -> Path:
         return self.paper_directory(paper_id) / "metadata.json"
 
+    def extracted_path(self, paper_id: str) -> Path:
+        return self.paper_directory(paper_id) / "extracted.json"
+
     def save_metadata(self, paper: Paper) -> Path:
-        path = self.metadata_path(paper.id)
+        return self._write_json(
+            self.metadata_path(paper.id),
+            paper,
+        )
+
+    def save_extracted(
+        self,
+        document: ExtractedDocument,
+    ) -> Path:
+        return self._write_json(
+            self.extracted_path(document.paper_id),
+            document,
+        )
+
+    @staticmethod
+    def _write_json(
+        path: Path,
+        model: BaseModel,
+    ) -> Path:
+
         temporary_path = None
 
         try:
@@ -46,14 +70,14 @@ class PaperStorage:
             ) as file:
                 temporary_path = Path(file.name)
 
-                file.write(paper.model_dump_json(indent=2))
+                file.write(model.model_dump_json(indent=2))
 
             os.replace(temporary_path, path)
 
             return path
 
         except OSError as exc:
-            raise StorageError(f"Failed to save metadata: {paper.id}") from exc
+            raise StorageError(f"Failed to save JSON: {path}") from exc
 
         finally:
             if temporary_path is not None:

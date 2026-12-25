@@ -34,3 +34,20 @@ def test_help(monkeypatch, capsys):
     captured = capsys.readouterr()
 
     assert "usage: paperengine" in captured.out
+
+
+def test_extract_help(monkeypatch, capsys):
+    monkeypatch.setattr(
+        "sys.argv",
+        ["paperengine", "extract", "--help"],
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 0
+
+    captured = capsys.readouterr()
+
+    assert "paper_id" in captured.out
+    assert "--json" in captured.out

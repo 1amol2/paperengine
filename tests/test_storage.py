@@ -40,3 +40,33 @@ def test_invalid_storage_id(tmp_path):
 
     with pytest.raises(StorageError):
         storage.paper_directory("../../invalid")
+
+
+def test_save_extracted(tmp_path):
+    from paperengine.models import (
+        ExtractedDocument,
+        ExtractedPage,
+    )
+
+    storage = PaperStorage(root=tmp_path)
+
+    document = ExtractedDocument(
+        paper_id="1706.03762v7",
+        page_count=1,
+        total_words=2,
+        pages=[
+            ExtractedPage(
+                page_number=1,
+                text="Hello science",
+                word_count=2,
+            )
+        ],
+    )
+
+    path = storage.save_extracted(document)
+
+    assert path == storage.extracted_path(document.paper_id)
+
+    restored = ExtractedDocument.model_validate_json(path.read_text(encoding="utf-8"))
+
+    assert restored == document

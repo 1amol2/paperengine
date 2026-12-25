@@ -5,6 +5,7 @@ import httpx
 
 from paperengine import __version__
 from paperengine.exceptions import PaperEngineError
+from paperengine.extraction import PDFExtractor
 from paperengine.ingestion import ArxivClient, PDFDownloader
 from paperengine.storage import PaperStorage
 
@@ -22,6 +23,8 @@ def main() -> None:
     )
 
     subparsers = parser.add_subparsers(dest="command")
+
+    # FETCH COMMAND
 
     fetch_parser = subparsers.add_parser(
         "fetch",
@@ -51,7 +54,29 @@ def main() -> None:
         help="Download again even if the PDF is cached.",
     )
 
+    # EXTRACT COMMAND
+
+    extract_parser = subparsers.add_parser(
+        "extract",
+        help="Extract text from a downloaded PDF.",
+    )
+
+    extract_parser.add_argument(
+        "paper_id",
+        help="Locally stored arXiv paper identifier.",
+    )
+
+    extract_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print extracted content as JSON.",
+    )
+
+    # PARSE ARGUMENTS
+
     args = parser.parse_args()
+
+    # COMMAND DISPATCHING
 
     if args.command == "fetch":
         if args.force and not args.download:
@@ -62,6 +87,12 @@ def main() -> None:
             args.json,
             args.download,
             args.force,
+        )
+
+    elif args.command == "extract":
+        extract_paper(
+            args.paper_id,
+            args.json,
         )
 
     else:
@@ -115,6 +146,48 @@ def fetch_paper(
             print(f"Published: {paper.published_at.date()}")
             print(f"Categories: {', '.join(paper.categories)}")
             print(f"PDF: {paper.pdf_url}")
+
+    except PaperEngineError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+def extract_paper(
+    paper_id: str,
+    json_output: bool = False,
+) -> None:
+    try:
+        storage = PaperStorage()
+        extractor = PDFExtractor()
+
+        pdf_path = storage.pdf_path(paper_id)
+
+        document = extractor.extract(
+            paper_id,
+            pdf_path,
+        )
+
+        output_path = storage.save_extracted(document)
+
+        print(
+            f"Extracted content saved to: {output_path}",
+            file=sys.stderr,
+        )
+
+        if json_output:
+            print(document.model_dump_json(indent=2))
+
+        else:
+            print(f"Paper ID: {document.paper_id}")
+            print(f"Pages: {document.page_count}")
+            print(f"Total words: {document.total_words}")
+            print(f"Extraction method: {document.extraction_method}")
+
+            if document.total_words == 0:
+                print(
+                    "Warning: No extractable text found. The document may require OCR.",
+                    file=sys.stderr,
+                )
 
     except PaperEngineError as exc:
         print(f"Error: {exc}", file=sys.stderr)

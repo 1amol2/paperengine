@@ -24,3 +24,7 @@ class DownloadError(IngestionError):
 
 class StorageError(PaperEngineError):
     """Raised when local paper storage fails."""
+
+
+class ExtractionError(PaperEngineError):
+    """Raised when document extraction fails."""
