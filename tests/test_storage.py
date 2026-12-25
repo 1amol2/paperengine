@@ -70,3 +70,36 @@ def test_save_extracted(tmp_path):
     restored = ExtractedDocument.model_validate_json(path.read_text(encoding="utf-8"))
 
     assert restored == document
+
+
+def test_save_cleaned(tmp_path):
+    from paperengine.models import (
+        CleanedDocument,
+        CleanedPage,
+    )
+
+    storage = PaperStorage(root=tmp_path)
+
+    document = CleanedDocument(
+        paper_id="1706.03762v7",
+        page_count=1,
+        total_words=0,
+        pages=[
+            CleanedPage(
+                page_number=1,
+                width=595,
+                height=842,
+                blocks=[],
+                text="",
+                word_count=0,
+            )
+        ],
+    )
+
+    path = storage.save_cleaned(document)
+
+    assert path == storage.cleaned_path(document.paper_id)
+
+    restored = CleanedDocument.model_validate_json(path.read_text(encoding="utf-8"))
+
+    assert restored == document

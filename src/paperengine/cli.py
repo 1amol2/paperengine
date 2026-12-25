@@ -5,7 +5,10 @@ import httpx
 
 from paperengine import __version__
 from paperengine.exceptions import PaperEngineError
-from paperengine.extraction import PDFExtractor
+from paperengine.extraction import (
+    LayoutExtractor,
+    PDFExtractor,
+)
 from paperengine.ingestion import ArxivClient, PDFDownloader
 from paperengine.storage import PaperStorage
 
@@ -23,8 +26,6 @@ def main() -> None:
     )
 
     subparsers = parser.add_subparsers(dest="command")
-
-    # FETCH COMMAND
 
     fetch_parser = subparsers.add_parser(
         "fetch",
@@ -54,8 +55,6 @@ def main() -> None:
         help="Download again even if the PDF is cached.",
     )
 
-    # EXTRACT COMMAND
-
     extract_parser = subparsers.add_parser(
         "extract",
         help="Extract text from a downloaded PDF.",
@@ -71,12 +70,23 @@ def main() -> None:
         action="store_true",
         help="Print extracted content as JSON.",
     )
+    clean_parser = subparsers.add_parser(
+        "clean",
+        help="Extract and clean layout-aware PDF content.",
+    )
 
-    # PARSE ARGUMENTS
+    clean_parser.add_argument(
+        "paper_id",
+        help="Locally stored arXiv paper identifier.",
+    )
+
+    clean_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print cleaned document as JSON.",
+    )
 
     args = parser.parse_args()
-
-    # COMMAND DISPATCHING
 
     if args.command == "fetch":
         if args.force and not args.download:
@@ -94,7 +104,11 @@ def main() -> None:
             args.paper_id,
             args.json,
         )
-
+    elif args.command == "clean":
+        clean_paper(
+            args.paper_id,
+            args.json,
+        )
     else:
         parser.print_help()
 
@@ -188,6 +202,47 @@ def extract_paper(
                     "Warning: No extractable text found. The document may require OCR.",
                     file=sys.stderr,
                 )
+
+    except PaperEngineError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+def clean_paper(
+    paper_id: str,
+    json_output: bool = False,
+) -> None:
+
+    try:
+        storage = PaperStorage()
+        extractor = LayoutExtractor()
+
+        document = extractor.extract(
+            paper_id,
+            storage.pdf_path(paper_id),
+        )
+
+        output_path = storage.save_cleaned(document)
+
+        print(
+            f"Cleaned content saved to: {output_path}",
+            file=sys.stderr,
+        )
+
+        if json_output:
+            print(document.model_dump_json(indent=2))
+
+        else:
+            removed_lines = sum(page.removed_rotated_lines for page in document.pages)
+
+            total_blocks = sum(len(page.blocks) for page in document.pages)
+
+            print(f"Paper ID: {document.paper_id}")
+            print(f"Pages: {document.page_count}")
+            print(f"Total words: {document.total_words}")
+            print(f"Text blocks: {total_blocks}")
+            print(f"Removed rotated lines: {removed_lines}")
+            print(f"Extraction method: {document.extraction_method}")
 
     except PaperEngineError as exc:
         print(f"Error: {exc}", file=sys.stderr)

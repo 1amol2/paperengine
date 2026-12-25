@@ -6,7 +6,11 @@ from pydantic import BaseModel
 
 from paperengine.exceptions import StorageError
 from paperengine.ingestion.arxiv_client import ARXIV_ID_PATTERN
-from paperengine.models import ExtractedDocument, Paper
+from paperengine.models import (
+    CleanedDocument,
+    ExtractedDocument,
+    Paper,
+)
 
 
 class PaperStorage:
@@ -82,3 +86,15 @@ class PaperStorage:
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)
+
+    def cleaned_path(self, paper_id: str) -> Path:
+        return self.paper_directory(paper_id) / "cleaned.json"
+
+    def save_cleaned(
+        self,
+        document: CleanedDocument,
+    ) -> Path:
+        return self._write_json(
+            self.cleaned_path(document.paper_id),
+            document,
+        )
