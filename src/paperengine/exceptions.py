@@ -16,3 +16,11 @@ class PaperNotFoundError(IngestionError):
 
 class ArxivAPIError(IngestionError):
     """Raised when the arXiv API request or response fails."""
+
+
+class DownloadError(IngestionError):
+    """Raised when a paper PDF cannot be downloaded."""
+
+
+class StorageError(PaperEngineError):
+    """Raised when local paper storage fails."""
